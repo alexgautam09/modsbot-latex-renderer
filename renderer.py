@@ -15,8 +15,8 @@ MATH_TOKEN = re.compile(
 )
 BOLD_TOKEN = re.compile(r"\\textbf\s*\{([^{}]*)\}")
 
-BG = (54, 57, 63, 255)
-FG = (220, 221, 222, 255)
+BG = (128, 131, 135, 255)
+FG = (245, 245, 245, 255)
 
 def _font(size: int, bold: bool = False):
     names = (
@@ -35,7 +35,7 @@ def _font(size: int, bold: bool = False):
                 pass
     return ImageFont.load_default()
 
-def _math_image(expression: str, fontsize: int = 12) -> Image.Image:
+def _math_image(expression: str, fontsize: int = 29) -> Image.Image:
     output = io.BytesIO()
     mathtext.math_to_image(
         "$" + expression.strip().strip("$") + "$",
@@ -43,7 +43,7 @@ def _math_image(expression: str, fontsize: int = 12) -> Image.Image:
         prop=FontProperties(size=fontsize, family="STIXGeneral"),
         dpi=120,
         format="png",
-        color="#dcddde",
+        color="#f5f5f5",
     )
     output.seek(0)
     image = Image.open(output).convert("RGBA")
@@ -93,10 +93,12 @@ def _measure(items, body_font, bold_font):
             height = max(height, value.height + 4)
     return width, max(height, 30)
 
-def render_message(message: str, image_width: int = 700) -> Image.Image:
-    image_width = max(700, min(int(image_width), 1800))
-    pad_x, pad_y = 14, 9
-    body_font, bold_font = _font(25), _font(25, True)
+def render_message(message: str, image_width: int = 2048) -> Image.Image:
+    image_width = max(900, min(int(image_width), 2400))
+    pad_x, pad_y = 26, 18
+    scale = image_width / 2048
+    body_size = max(30, round(58 * scale))
+    body_font, bold_font = _font(body_size), _font(body_size, True)
     max_width = image_width - 2 * pad_x
     message = _preprocess(message[:5000] or "(No text content found.)")
     lines = []
@@ -114,7 +116,7 @@ def render_message(message: str, image_width: int = 700) -> Image.Image:
         _append_text(tokens, paragraph[cursor:], body_font, bold_font)
         lines.extend(_wrap_items(tokens, max_width, body_font, bold_font))
 
-    line_gap = 8
+    line_gap = max(10, round(12 * scale))
     heights = [_measure(line, body_font, bold_font)[1] for line in lines]
     content_height = sum(heights) + line_gap * max(0, len(lines) - 1)
     canvas = Image.new("RGBA", (image_width, content_height + 2 * pad_y), BG)
@@ -167,7 +169,7 @@ def _wrap_items(items, max_width, body_font, bold_font):
         lines.append(current)
     return lines
 
-def render_to_bytes(message: str, image_width: int = 700) -> io.BytesIO:
+def render_to_bytes(message: str, image_width: int = 2048) -> io.BytesIO:
     buffer = io.BytesIO()
     render_message(message, image_width=image_width).save(buffer, format="PNG", optimize=True)
     buffer.seek(0)
