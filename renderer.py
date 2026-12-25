@@ -41,7 +41,7 @@ def _clean_source(message: str) -> str:
 
 def _document(source: str) -> str:
     # Native LaTeX fonts and layout, white glyphs on a solid black background.
-    return r"""\documentclass[12pt]{article}
+    return r"""\documentclass[11pt]{article}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{xcolor}
