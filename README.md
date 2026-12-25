@@ -4,7 +4,7 @@ A separate Discord bot that watches messages from your ModsBot account and repli
 
 ## Rendering
 
-The renderer compiles the entire problem statement with a real LaTeX engine (`latex` + `dvipng`). Text and mathematics share the same LaTeX font, baseline, spacing, and line wrapping. The PNG has a transparent background and light text, so Discord's dark theme shows through.
+The renderer compiles the entire problem statement with a real LaTeX engine (`latex` + `dvipng`). Text and mathematics share the same LaTeX font, baseline, spacing, and line wrapping. The PNG uses white LaTeX text on a solid black background. Leading user mentions from ModsBot are removed before rendering.
 
 This is much closer to TeXit's normal rendering approach than drawing ordinary text with Pillow and parsing isolated formulas with Matplotlib. TeXit is a separate bot with additional configuration and correction features; this project reproduces the rendering approach, not every TeXit feature.
 
