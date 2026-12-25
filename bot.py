@@ -12,7 +12,7 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 MODSBOT_ID_RAW = os.getenv("MODSBOT_ID", "").strip()
-IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "1400"))
+IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "700"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -44,7 +44,6 @@ async def on_ready():
 
 @client.event
 async def on_message(message: discord.Message):
-    # Ignore this bot and every account except the configured ModsBot.
     if client.user is None or message.author.id == client.user.id:
         return
     if message.author.id != MODSBOT_ID:
@@ -65,8 +64,8 @@ async def on_message(message: discord.Message):
     try:
         image_buffer = render_to_bytes(content, image_width=IMAGE_WIDTH)
         file = discord.File(fp=image_buffer, filename=f"problem-{message.id}.png")
+        # The image itself is the response, like TeXit; no extra caption line.
         await message.reply(
-            content=f"**Rendered problem** · [original message]({message.jump_url})",
             file=file,
             mention_author=False,
             allowed_mentions=discord.AllowedMentions.none(),
