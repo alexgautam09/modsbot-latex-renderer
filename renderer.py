@@ -18,15 +18,18 @@ def _clean_source(message: str) -> str:
     message = re.sub(r"(?m)^\s*" + re.escape(fence) + r"{3,}\s*$", "", message)
     message = re.sub(re.escape(fence) + r"{3,}(?:tex|latex)?", "", message, flags=re.IGNORECASE)
 
-    # Replace Discord-only markup that LaTeX cannot interpret.
+    # ModsBot sometimes prefixes its problem text with a Discord user mention.
+    # Drop only leading user mentions; do not render a literal "@user" label.
+    message = re.sub(r"^(?:\s*<@!?\d+>\s*)+", "", message)
+
+    # Replace any remaining Discord-only markup that LaTeX cannot interpret.
     message = re.sub(r"<@!?\d+>", r"\\texttt{@user}", message)
     message = re.sub(r"<@&\d+>", r"\\texttt{@role}", message)
     message = re.sub(r"<#\d+>", r"\\texttt{\#channel}", message)
     return message.strip()
 
 def _document(source: str) -> str:
-    # TeXit-style output: native LaTeX fonts and layout, light glyphs on a
-    # transparent background so Discord's normal dark theme shows through.
+    # Native LaTeX fonts and layout, white glyphs on a solid black background.
     return r"""\documentclass[12pt]{article}
 \usepackage[T1]{fontenc}
 \usepackage{amsmath,amssymb,mathtools}
@@ -47,7 +50,7 @@ def _document(source: str) -> str:
 """
 
 def render_to_bytes(message: str, image_width: int = 1400) -> io.BytesIO:
-    """Return a tightly-cropped transparent PNG rendered by LaTeX + dvipng."""
+    """Return a tightly-cropped PNG with white LaTeX text on a solid black background."""
     latex = shutil.which("latex")
     dvipng = shutil.which("dvipng")
     if not latex or not dvipng:
@@ -93,7 +96,7 @@ def render_to_bytes(message: str, image_width: int = 1400) -> io.BytesIO:
                 dvipng,
                 "-T", "tight",
                 "-D", "180",
-                "-bg", "Transparent",
+                "-bg", "Black",
                 "-fg", "White",
                 "-o", str(png_path),
                 str(dvi_path),
