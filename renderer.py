@@ -21,7 +21,7 @@ def _clean_source(message: str) -> str:
     # Replace Discord-only markup that LaTeX cannot interpret.
     message = re.sub(r"<@!?\d+>", r"\\texttt{@user}", message)
     message = re.sub(r"<@&\d+>", r"\\texttt{@role}", message)
-    message = re.sub(r"<#\d+>", r"\\texttt{#channel}", message)
+    message = re.sub(r"<#\d+>", r"\\texttt{\#channel}", message)
     return message.strip()
 
 def _document(source: str) -> str:
