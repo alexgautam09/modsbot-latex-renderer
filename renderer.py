@@ -43,7 +43,7 @@ def _math_image(expression: str, fontsize: int = 29) -> Image.Image:
         prop=FontProperties(size=fontsize, family="STIXGeneral"),
         dpi=120,
         format="png",
-        color="#f5f5f5",
+        color="#000000",
     )
     output.seek(0)
     image = Image.open(output).convert("RGBA")
@@ -52,7 +52,7 @@ def _math_image(expression: str, fontsize: int = 29) -> Image.Image:
         for x in range(image.width):
             red, green, blue, _ = pixels[x, y]
             luminance = (red + green + blue) // 3
-            alpha = max(0, min(255, round((255 - luminance) * 255 / 35)))
+            alpha = 255 - luminance
             pixels[x, y] = (FG[0], FG[1], FG[2], alpha)
     bounds = image.getbbox()
     return image.crop(bounds) if bounds else image
@@ -78,6 +78,7 @@ def _preprocess(message: str) -> str:
     message = re.sub(r"<@&\d+>", "", message)
     message = re.sub(r"<#\d+>", "", message)
     message = re.sub(r"\\textit\s*\{([^{}]*)\}", r"\1", message)
+    message = re.sub(re.escape(fence) + r"{3,}(?:[A-Za-z]+)?", "", message)
     return message.strip()
 
 def _measure(items, body_font, bold_font):
@@ -106,13 +107,18 @@ def render_message(message: str, image_width: int = 2048) -> Image.Image:
         tokens = []
         cursor = 0
         for match in MATH_TOKEN.finditer(paragraph):
-            _append_text(tokens, paragraph[cursor:match.start()], body_font, bold_font)
+            before = paragraph[cursor:match.start()]
+            if before and before[-1].isalnum():
+                before += " "
+            _append_text(tokens, before, body_font, bold_font)
             token = match.group(0)
             try:
                 tokens.append(("math", _math_image(_clean_math(token))))
             except Exception:
                 _append_text(tokens, _clean_math(token), body_font, bold_font)
             cursor = match.end()
+            if cursor < len(paragraph) and paragraph[cursor].isalnum():
+                _append_text(tokens, " ", body_font, bold_font)
         _append_text(tokens, paragraph[cursor:], body_font, bold_font)
         lines.extend(_wrap_items(tokens, max_width, body_font, bold_font))
 
