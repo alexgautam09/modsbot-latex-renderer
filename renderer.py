@@ -46,7 +46,15 @@ def _math_image(expression: str, fontsize: int = 22) -> Image.Image:
         color="#dcddde",
     )
     output.seek(0)
-    return Image.open(output).convert("RGBA")
+    image = Image.open(output).convert("RGBA")
+    pixels = image.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            red, green, blue, _ = pixels[x, y]
+            luminance = (red + green + blue) // 3
+            alpha = max(0, min(255, round((255 - luminance) * 255 / 35)))
+            pixels[x, y] = (FG[0], FG[1], FG[2], alpha)
+    return image
 
 def _clean_math(token: str) -> str:
     if token.startswith("$$") and token.endswith("$$"):
@@ -58,6 +66,9 @@ def _clean_math(token: str) -> str:
     return token[1:-1].strip()
 
 def _preprocess(message: str) -> str:
+    fence = chr(96)
+    message = re.sub(r"(?m)^\s*" + re.escape(fence) + r"{3,}[^\n]*\n?", "", message)
+    message = re.sub(r"(?m)^\s*" + re.escape(fence) + r"{3,}\s*$", "", message)
     message = re.sub(r"\\(?:vspace|hspace|smallskip|medskip|bigskip)\s*\{[^{}]*\}", " ", message)
     message = re.sub(r"\\setlength\s*\{?\\parindent\}?\s*\{[^{}]*\}", " ", message)
     message = re.sub(r"\\(?:noindent|centering)\b", "", message)
@@ -81,25 +92,21 @@ def _measure(items, body_font, bold_font):
             height = max(height, value.height + 4)
     return width, max(height, 30)
 
-def render_message(message: str, image_width: int = 1400) -> Image.Image:
+def render_message(message: str, image_width: int = 700) -> Image.Image:
     image_width = max(700, min(int(image_width), 1800))
     pad_x, pad_y = 14, 9
     body_font, bold_font = _font(25), _font(25, True)
     max_width = image_width - 2 * pad_x
     message = _preprocess(message[:5000] or "(No text content found.)")
-
-    # Parse each line into serif text, bold text, and transparent math images.
     lines = []
     for paragraph in message.splitlines() or [""]:
         tokens = []
         cursor = 0
         for match in MATH_TOKEN.finditer(paragraph):
-            plain = paragraph[cursor:match.start()]
-            _append_text(tokens, plain, body_font, bold_font)
+            _append_text(tokens, paragraph[cursor:match.start()], body_font, bold_font)
             token = match.group(0)
             try:
-                math_img = _math_image(_clean_math(token))
-                tokens.append(("math", math_img))
+                tokens.append(("math", _math_image(_clean_math(token))))
             except Exception:
                 _append_text(tokens, _clean_math(token), body_font, bold_font)
             cursor = match.end()
@@ -109,12 +116,8 @@ def render_message(message: str, image_width: int = 1400) -> Image.Image:
     line_gap = 8
     heights = [_measure(line, body_font, bold_font)[1] for line in lines]
     content_height = sum(heights) + line_gap * max(0, len(lines) - 1)
-    width = image_width
-    height = content_height + 2 * pad_y
-    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    canvas = Image.new("RGBA", (image_width, content_height + 2 * pad_y), BG)
     draw = ImageDraw.Draw(canvas)
-    draw.rounded_rectangle((0, 0, width - 1, height - 1), radius=11, fill=BG)
-
     y = pad_y
     for line, line_height in zip(lines, heights):
         x = pad_x
@@ -141,13 +144,11 @@ def _append_text(items, text, body_font, bold_font):
         items.append(("text", text[cursor:]))
 
 def _wrap_items(items, max_width, body_font, bold_font):
-    # Wrap at word boundaries while retaining inline math as indivisible tokens.
     lines, current, current_width = [], [], 0
     for kind, value in items:
         if kind in ("text", "bold"):
             font = bold_font if kind == "bold" else body_font
-            parts = re.findall(r"\S+\s*", value)
-            for part in parts:
+            for part in re.findall(r"\S+\s*", value):
                 part_width = int(font.getlength(part))
                 if current and current_width + part_width > max_width:
                     lines.append(current)
@@ -165,7 +166,7 @@ def _wrap_items(items, max_width, body_font, bold_font):
         lines.append(current)
     return lines
 
-def render_to_bytes(message: str, image_width: int = 1400) -> io.BytesIO:
+def render_to_bytes(message: str, image_width: int = 700) -> io.BytesIO:
     buffer = io.BytesIO()
     render_message(message, image_width=image_width).save(buffer, format="PNG", optimize=True)
     buffer.seek(0)
