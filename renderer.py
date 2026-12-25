@@ -46,13 +46,17 @@ def _document(source: str) -> str:
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{xcolor}
 \usepackage[
-  paperwidth=17cm,
+  paperwidth=21cm,
   paperheight=100cm,
   margin=0.25cm
 ]{geometry}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.25em}
+\linespread{1.15}
+\setlength{\parskip}{0.65em}
+\setlength{\jot}{6pt}
+\setlength{\abovedisplayskip}{12pt plus 3pt minus 3pt}
+\setlength{\belowdisplayskip}{12pt plus 3pt minus 3pt}
 \color{white}
 \begin{document}
 \vspace*{2cm}
