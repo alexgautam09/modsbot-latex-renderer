@@ -55,8 +55,12 @@ def _document(source: str) -> str:
 \setlength{\parskip}{0.25em}
 \color{white}
 \begin{document}
-\noindent
+\vspace*{0.35cm}
+\noindent\hspace*{0.35cm}%
+\begin{minipage}{\dimexpr\textwidth-0.7cm\relax}
 """ + source + r"""
+\end{minipage}
+\par\vspace*{0.35cm}
 \end{document}
 """
 
