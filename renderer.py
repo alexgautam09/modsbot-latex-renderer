@@ -9,6 +9,17 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+
+# 600 DPI produces a ~4,000 px-wide image at the default 17 cm layout.
+# Set RENDER_DPI in .env to 900 for extra-large output if needed.
+try:
+    RENDER_DPI = int(os.getenv("RENDER_DPI", "600"))
+except ValueError as exc:
+    raise RuntimeError("RENDER_DPI must be an integer between 300 and 900.") from exc
+
+if not 300 <= RENDER_DPI <= 900:
+    raise RuntimeError("RENDER_DPI must be between 300 and 900.")
+
 def _clean_source(message: str) -> str:
     message = message.strip()[:12000]
 
@@ -50,7 +61,7 @@ def _document(source: str) -> str:
 """
 
 def render_to_bytes(message: str, image_width: int = 1400) -> io.BytesIO:
-    """Return a tightly-cropped PNG with white LaTeX text on a solid black background."""
+    """Return a high-resolution, tightly-cropped PNG with white text on black."""
     latex = shutil.which("latex")
     dvipng = shutil.which("dvipng")
     if not latex or not dvipng:
@@ -95,7 +106,7 @@ def render_to_bytes(message: str, image_width: int = 1400) -> io.BytesIO:
             [
                 dvipng,
                 "-T", "tight",
-                "-D", "180",
+                "-D", str(RENDER_DPI),
                 "-bg", "Black",
                 "-fg", "White",
                 "-o", str(png_path),
