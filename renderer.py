@@ -13,7 +13,7 @@ from pathlib import Path
 # 600 DPI produces a ~4,000 px-wide image at the default 17 cm layout.
 # Set RENDER_DPI in .env to 900 for extra-large output if needed.
 try:
-    RENDER_DPI = int(os.getenv("RENDER_DPI", "600"))
+    RENDER_DPI = int(os.getenv("RENDER_DPI", "900"))
 except ValueError as exc:
     raise RuntimeError("RENDER_DPI must be an integer between 300 and 900.") from exc
 
