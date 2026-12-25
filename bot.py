@@ -12,7 +12,6 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 MODSBOT_ID_RAW = os.getenv("MODSBOT_ID", "").strip()
-IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "2048"))
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +61,7 @@ async def on_message(message: discord.Message):
         return
 
     try:
-        image_buffer = render_to_bytes(content, image_width=IMAGE_WIDTH)
+        image_buffer = render_to_bytes(content)
         file = discord.File(fp=image_buffer, filename=f"problem-{message.id}.png")
         # The image itself is the response, like TeXit; no extra caption line.
         await message.reply(
