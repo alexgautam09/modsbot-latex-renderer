@@ -74,7 +74,7 @@ async def on_message(message: discord.Message):
         log.exception("Could not render ModsBot message %s", message.id)
         try:
             await message.reply(
-                "I couldn't render this message. Check the bot logs for the MathText error.",
+                "I couldn't render this message. Check the bot logs for the LaTeX compiler error.",
                 mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
