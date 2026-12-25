@@ -1,64 +1,51 @@
 # ModsBot LaTeX Renderer
 
-A separate Discord bot that watches messages from your ModsBot account and replies with a PNG rendering of the problem, including common LaTeX notation.
+A separate Discord bot that watches messages from your ModsBot account and replies with a TeXit-style LaTeX-rendered PNG.
 
-## What it does
+## Rendering
 
-- Watches only the Discord user ID configured as MODSBOT_ID.
-- Reads messages posted by ModsBot and renders ordinary text plus math.
-- Recognizes inline math such as $a^2+b^2=c^2$ and \\(a^2+b^2=c^2\\).
-- Recognizes display math such as $$\\frac{a+b}{c}$$ and \\[\\sum_{i=1}^n i\\].
-- Replies in the same channel with a PNG and a link to the original message.
-- Ignores all other users, including its own messages, to prevent loops.
+The renderer compiles the entire problem statement with a real LaTeX engine (`latex` + `dvipng`). Text and mathematics share the same LaTeX font, baseline, spacing, and line wrapping. The PNG has a transparent background and light text, so Discord's dark theme shows through.
 
-## Rendering limitation
+This is much closer to TeXit's normal rendering approach than drawing ordinary text with Pillow and parsing isolated formulas with Matplotlib. TeXit is a separate bot with additional configuration and correction features; this project reproduces the rendering approach, not every TeXit feature.
 
-This first version uses Matplotlib MathText. It handles many common olympiad expressions (fractions, roots, Greek letters, subscripts, superscripts, sums, products, and common symbols), but it is not a complete LaTeX installation. Some packages and commands such as custom macros, TikZ, and arbitrary LaTeX environments are not supported. Unsupported expressions are shown as readable [math: ...] text rather than silently disappearing.
+## 1. Discord bot setup
 
-## 1. Create the Discord application and bot
+1. Create a Discord application and bot in the Discord Developer Portal.
+2. Enable **Message Content Intent** under the Bot settings.
+3. Invite the renderer bot to the same server as ModsBot. Give it View Channels, Read Message History, Send Messages, and Attach Files.
 
-1. Open the Discord Developer Portal: https://discord.com/developers/applications
-2. Create a new application, then open its Bot page and add a bot.
-3. Under Privileged Gateway Intents, enable Message Content Intent.
-4. Copy the bot token. Keep it private; never commit it to GitHub.
-5. Use OAuth2 / URL Generator to invite this new bot to the same server as ModsBot. Grant View Channels, Read Message History, Send Messages, and Attach Files in the channel where problems appear.
+## 2. Configure
 
-## 2. Get ModsBot's user ID
+Copy `.env.example` to `.env` and set:
 
-In Discord, enable User Settings → Advanced → Developer Mode. Then right-click ModsBot's name or avatar and choose Copy User ID.
+- `DISCORD_TOKEN`: the renderer bot's token (keep it private).
+- `MODSBOT_ID`: `1583730640657055786` (the ModsBot user ID configured for this project).
 
-## 3. Configure the bot
+Never commit `.env` or paste the token into chat.
+
+## 3. Install system LaTeX tools
 
 In the Codespace terminal, run:
 
-    cp .env.example .env
+```bash
+sudo apt-get update
+sudo apt-get install -y texlive-latex-base texlive-latex-recommended texlive-fonts-recommended dvipng
+```
 
-Edit .env and set:
+These install the `latex` compiler, standard maths packages/fonts, and `dvipng`.
 
-- DISCORD_TOKEN: the token of the new renderer bot, not the ModsBot token.
-- MODSBOT_ID: the numeric user ID copied from ModsBot.
+## 4. Install Python dependencies and run
 
-## 4. Install and run
+```bash
+pip install -r requirements.txt
+python bot.py
+```
 
-Python 3.10 or newer is recommended.
-
-    pip install -r requirements.txt
-    python bot.py
-
-Keep the process running for the bot to stay online. A Codespace may stop when it is idle, so it is useful for testing but is not guaranteed 24/7 hosting.
-
-## 5. Test
-
-Post a problem using ModsBot that includes, for example:
-
-    Find all positive integers n such that $n!+1$ is a square.
-    Evaluate $$\sum_{k=1}^{n} k^2.$$
-
-The renderer should reply with an image in the same channel.
+The bot watches only the configured ModsBot user ID and replies with a rendered PNG. Keep the Codespace running while testing; it may stop when idle.
 
 ## Troubleshooting
 
-- Bot connects but sees no ModsBot messages: enable Message Content Intent in both the Developer Portal and code; confirm the bot has access to the channel; verify MODSBOT_ID.
-- Missing Access / Forbidden: grant View Channel, Read Message History, Send Messages, and Attach Files.
-- LaTeX command not supported: this version uses MathText rather than a full TeX engine.
-- Token error: check .env; do not paste your token into chat or commit it.
+- `TeXit-style rendering needs the system programs`: run the system-package installation commands in section 3.
+- `LaTeX compilation failed`: check the terminal log. A custom command or package not included in the standard preamble may need to be added.
+- Bot sees no messages: enable Message Content Intent in the Discord Developer Portal and confirm the configured ModsBot ID and channel permissions.
+- `Missing Access` or `Forbidden`: grant View Channel, Read Message History, Send Messages, and Attach Files.
