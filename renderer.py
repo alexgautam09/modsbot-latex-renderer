@@ -1,7 +1,9 @@
-"""Render a Discord message, including common LaTeX math, to a PNG."""
+"""Render Discord problem messages with lightweight LaTeX text and math support."""
 from __future__ import annotations
+
 import io
 import re
+
 import matplotlib
 matplotlib.use("Agg")
 from matplotlib import mathtext
@@ -9,15 +11,18 @@ from matplotlib.font_manager import FontProperties
 from PIL import Image, ImageDraw, ImageFont
 
 MATH_TOKEN = re.compile(
-    r"(\$\$.*?\$\$|\\\[.*?\\\]|(?<!\\)\$[^$\n]+?(?<!\\)\$|\\\(.*?\\\))",
+    r"(\\$\\$.*?\\$\\$|\\\\\\[.*?\\\\\\]|(?<!\\\\)\\$[^$\\n]+?(?<!\\\\)\\$|\\\\\\(.*?\\\\\\))",
     re.DOTALL,
 )
+TEXT_BOLD = re.compile(r"\\\\textbf\\s*\\{([^{}]*)\\}")
 
-def _font(size: int):
-    for path in (
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-    ):
+def _font(size: int, bold: bool = False):
+    paths = (
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",)
+        if bold else
+        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",)
+    )
+    for path in paths:
         try:
             return ImageFont.truetype(path, size=size)
         except OSError:
@@ -38,21 +43,21 @@ def _math_image(source: str, fontsize: int = 25) -> Image.Image:
     return Image.open(output).convert("RGBA")
 
 def _is_display(token: str) -> bool:
-    return token.startswith("$$") or token.startswith(r"\[")
+    return token.startswith("$$") or token.startswith(r"\\[")
 
 def _clean_math(token: str) -> str:
     if token.startswith("$$") and token.endswith("$$"):
         return token[2:-2].strip()
-    if token.startswith(r"\[") and token.endswith(r"\]"):
+    if token.startswith(r"\\[") and token.endswith(r"\\]"):
         return token[2:-2].strip()
-    if token.startswith(r"\(") and token.endswith(r"\)"):
+    if token.startswith(r"\\(") and token.endswith(r"\\)"):
         return token[2:-2].strip()
     if token.startswith("$") and token.endswith("$"):
         return token[1:-1].strip()
     return token.strip()
 
 def _wrap_text(text: str, font, max_width: int):
-    for word in re.findall(r"\S+\s*", text):
+    for word in re.findall(r"\\S+\\s*", text):
         while word:
             piece = word
             while piece and font.getlength(piece) > max_width:
@@ -62,16 +67,31 @@ def _wrap_text(text: str, font, max_width: int):
             yield piece
             word = word[len(piece):]
 
+def _preprocess(message: str) -> str:
+    # Remove layout-only commands that have no meaning in a PNG text renderer.
+    message = re.sub(r"\\\\(?:vspace|hspace|smallskip|medskip|bigskip)\\s*\\{[^{}]*\\}", " ", message)
+    message = re.sub(r"\\\\setlength\\s*\\{?\\\\parindent\\}?\\s*\\{[^{}]*\\}", " ", message)
+    message = re.sub(r"\\\\setlength\\s*\\\\parindent\\s*\\{[^{}]*\\}", " ", message)
+    message = re.sub(r"\\\\(?:noindent|centering)\\b", "", message)
+    message = message.replace(r"\\par", "\\n\\n")
+    message = message.replace(r"\\\\", "\\n")
+    # Discord mention syntax is not useful in the rendered statement.
+    message = re.sub(r"<@!?\\d+>", "@user", message)
+    message = re.sub(r"<@&\\d+>", "@role", message)
+    message = re.sub(r"<#\\d+>", "#channel", message)
+    return message.strip()
+
 def render_message(message: str, image_width: int = 1400) -> Image.Image:
     image_width = max(900, min(int(image_width), 1800))
     margin = 64
     content_width = image_width - margin * 2
-    body_font, small_font, title_font = _font(27), _font(19), _font(31)
-    message = message.strip()[:5000] or "(No text content found.)"
+    body_font, bold_font = _font(27), _font(27, bold=True)
+    small_font, title_font = _font(19), _font(31, bold=True)
+    message = _preprocess(message[:5000] or "(No text content found.)")
     fence = chr(96) * 3
-    message = re.sub(re.escape(fence) + r"[^\n]*\n?", "", message)
+    message = re.sub(re.escape(fence) + r"[^\\n]*\\n?", "", message)
     message = message.replace(fence, "")
-    message = re.sub(r"!\[[^\]]*\]\([^)]+\)", "[image]", message)
+    message = re.sub(r"!\\[[^\\]]*\\]\\([^)]+\\)", "[image]", message)
 
     rows: list[list[tuple[str, object]]] = []
     row_heights: list[int] = []
@@ -85,15 +105,24 @@ def render_message(message: str, image_width: int = 1400) -> Image.Image:
             row_heights.append(current_height)
         current, current_width, current_height = [], 0, 42
 
-    def add_text(text: str):
+    def add_text(text: str, bold: bool = False):
         nonlocal current_width, current_height
-        for fragment in _wrap_text(text, body_font, content_width):
-            width = int(body_font.getlength(fragment))
+        font = bold_font if bold else body_font
+        for fragment in _wrap_text(text, font, content_width):
+            width = int(font.getlength(fragment))
             if current and current_width + width > content_width:
                 finish_row()
-            current.append(("text", fragment))
+            current.append(("bold" if bold else "text", fragment))
             current_width += width
             current_height = max(current_height, 42)
+
+    def add_plain_with_bold(text: str):
+        cursor = 0
+        for match in TEXT_BOLD.finditer(text):
+            add_text(text[cursor:match.start()])
+            add_text(match.group(1), bold=True)
+            cursor = match.end()
+        add_text(text[cursor:])
 
     def add_math(expression: str, display: bool):
         nonlocal current_width, current_height
@@ -121,11 +150,11 @@ def render_message(message: str, image_width: int = 1400) -> Image.Image:
             continue
         cursor = 0
         for match in MATH_TOKEN.finditer(paragraph):
-            add_text(paragraph[cursor:match.start()])
+            add_plain_with_bold(paragraph[cursor:match.start()])
             token = match.group(0)
             add_math(_clean_math(token), _is_display(token))
             cursor = match.end()
-        add_text(paragraph[cursor:])
+        add_plain_with_bold(paragraph[cursor:])
         finish_row()
 
     finish_row()
@@ -153,9 +182,10 @@ def render_message(message: str, image_width: int = 1400) -> Image.Image:
             canvas.paste(item, (x, y + max(0, (row_height - item.height) // 2)), item)
         else:
             for kind, value in row:
-                if kind == "text":
-                    draw.text((x, y + 5), str(value), font=body_font, fill=(20, 25, 35))
-                    x += int(body_font.getlength(str(value)))
+                if kind in ("text", "bold"):
+                    font = bold_font if kind == "bold" else body_font
+                    draw.text((x, y + 5), str(value), font=font, fill=(20, 25, 35))
+                    x += int(font.getlength(str(value)))
                 else:
                     item = value
                     assert isinstance(item, Image.Image)
