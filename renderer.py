@@ -35,13 +35,13 @@ def _font(size: int, bold: bool = False):
                 pass
     return ImageFont.load_default()
 
-def _math_image(expression: str, fontsize: int = 22) -> Image.Image:
+def _math_image(expression: str, fontsize: int = 12) -> Image.Image:
     output = io.BytesIO()
     mathtext.math_to_image(
         "$" + expression.strip().strip("$") + "$",
         output,
         prop=FontProperties(size=fontsize, family="STIXGeneral"),
-        dpi=180,
+        dpi=120,
         format="png",
         color="#dcddde",
     )
@@ -54,7 +54,8 @@ def _math_image(expression: str, fontsize: int = 22) -> Image.Image:
             luminance = (red + green + blue) // 3
             alpha = max(0, min(255, round((255 - luminance) * 255 / 35)))
             pixels[x, y] = (FG[0], FG[1], FG[2], alpha)
-    return image
+    bounds = image.getbbox()
+    return image.crop(bounds) if bounds else image
 
 def _clean_math(token: str) -> str:
     if token.startswith("$$") and token.endswith("$$"):
