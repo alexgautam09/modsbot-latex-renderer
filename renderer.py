@@ -11,23 +11,20 @@ from matplotlib.font_manager import FontProperties
 from PIL import Image, ImageDraw, ImageFont
 
 MATH_TOKEN = re.compile(
-    r"(\\$\\$.*?\\$\\$|\\\\\\[.*?\\\\\\]|(?<!\\\\)\\$[^$\\n]+?(?<!\\\\)\\$|\\\\\\(.*?\\\\\\))",
+    r"(\$\$.*?\$\$|\\\[.*?\\\]|(?<!\\)\$[^$\n]+?(?<!\\)\$|\\\(.*?\\\))",
     re.DOTALL,
 )
-TEXT_BOLD = re.compile(r"\\\\textbf\\s*\\{([^{}]*)\\}")
+TEXT_BOLD = re.compile(r"\\textbf\s*\{([^{}]*)\}")
 
 def _font(size: int, bold: bool = False):
-    paths = (
-        ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",)
-        if bold else
-        ("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",)
+    path = (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
     )
-    for path in paths:
-        try:
-            return ImageFont.truetype(path, size=size)
-        except OSError:
-            pass
-    return ImageFont.load_default()
+    try:
+        return ImageFont.truetype(path, size=size)
+    except OSError:
+        return ImageFont.load_default()
 
 def _math_image(source: str, fontsize: int = 25) -> Image.Image:
     source = source.strip()
@@ -43,21 +40,21 @@ def _math_image(source: str, fontsize: int = 25) -> Image.Image:
     return Image.open(output).convert("RGBA")
 
 def _is_display(token: str) -> bool:
-    return token.startswith("$$") or token.startswith(r"\\[")
+    return token.startswith("$$") or token.startswith(r"\[")
 
 def _clean_math(token: str) -> str:
     if token.startswith("$$") and token.endswith("$$"):
         return token[2:-2].strip()
-    if token.startswith(r"\\[") and token.endswith(r"\\]"):
+    if token.startswith(r"\[") and token.endswith(r"\]"):
         return token[2:-2].strip()
-    if token.startswith(r"\\(") and token.endswith(r"\\)"):
+    if token.startswith(r"\(") and token.endswith(r"\)"):
         return token[2:-2].strip()
     if token.startswith("$") and token.endswith("$"):
         return token[1:-1].strip()
     return token.strip()
 
 def _wrap_text(text: str, font, max_width: int):
-    for word in re.findall(r"\\S+\\s*", text):
+    for word in re.findall(r"\S+\s*", text):
         while word:
             piece = word
             while piece and font.getlength(piece) > max_width:
@@ -69,16 +66,15 @@ def _wrap_text(text: str, font, max_width: int):
 
 def _preprocess(message: str) -> str:
     # Remove layout-only commands that have no meaning in a PNG text renderer.
-    message = re.sub(r"\\\\(?:vspace|hspace|smallskip|medskip|bigskip)\\s*\\{[^{}]*\\}", " ", message)
-    message = re.sub(r"\\\\setlength\\s*\\{?\\\\parindent\\}?\\s*\\{[^{}]*\\}", " ", message)
-    message = re.sub(r"\\\\setlength\\s*\\\\parindent\\s*\\{[^{}]*\\}", " ", message)
-    message = re.sub(r"\\\\(?:noindent|centering)\\b", "", message)
-    message = message.replace(r"\\par", "\\n\\n")
-    message = message.replace(r"\\\\", "\\n")
-    # Discord mention syntax is not useful in the rendered statement.
-    message = re.sub(r"<@!?\\d+>", "@user", message)
-    message = re.sub(r"<@&\\d+>", "@role", message)
-    message = re.sub(r"<#\\d+>", "#channel", message)
+    message = re.sub(r"\\(?:vspace|hspace|smallskip|medskip|bigskip)\s*\{[^{}]*\}", " ", message)
+    message = re.sub(r"\\setlength\s*\{?\\parindent\}?\s*\{[^{}]*\}", " ", message)
+    message = re.sub(r"\\setlength\s*\\parindent\s*\{[^{}]*\}", " ", message)
+    message = re.sub(r"\\(?:noindent|centering)\b", "", message)
+    message = message.replace(r"\par", "\n\n")
+    message = message.replace(r"\\", "\n")
+    message = re.sub(r"<@!?\d+>", "@user", message)
+    message = re.sub(r"<@&\d+>", "@role", message)
+    message = re.sub(r"<#\d+>", "#channel", message)
     return message.strip()
 
 def render_message(message: str, image_width: int = 1400) -> Image.Image:
@@ -89,9 +85,9 @@ def render_message(message: str, image_width: int = 1400) -> Image.Image:
     small_font, title_font = _font(19), _font(31, bold=True)
     message = _preprocess(message[:5000] or "(No text content found.)")
     fence = chr(96) * 3
-    message = re.sub(re.escape(fence) + r"[^\\n]*\\n?", "", message)
+    message = re.sub(re.escape(fence) + r"[^\n]*\n?", "", message)
     message = message.replace(fence, "")
-    message = re.sub(r"!\\[[^\\]]*\\]\\([^)]+\\)", "[image]", message)
+    message = re.sub(r"!\[[^\]]*\]\([^)]+\)", "[image]", message)
 
     rows: list[list[tuple[str, object]]] = []
     row_heights: list[int] = []
