@@ -12,7 +12,7 @@ load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
 MODSBOT_ID_RAW = os.getenv("MODSBOT_ID", "").strip()
-IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "700"))
+IMAGE_WIDTH = int(os.getenv("IMAGE_WIDTH", "2048"))
 
 logging.basicConfig(
     level=logging.INFO,
