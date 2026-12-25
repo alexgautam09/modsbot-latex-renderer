@@ -1,6 +1,6 @@
 # ModsBot LaTeX Renderer
 
-A separate Discord bot that watches messages from your ModsBot account and replies with a TeXit-style LaTeX-rendered PNG.
+A separate Discord bot that renders a TeXit-style LaTeX PNG only when someone mentions the renderer. It sends the image as a standalone channel message, not as a reply.
 
 ## Rendering
 
@@ -41,11 +41,11 @@ pip install -r requirements.txt
 python bot.py
 ```
 
-The bot watches only the configured ModsBot user ID and replies with a rendered PNG. Keep the Codespace running while testing; it may stop when idle.
+The bot responds only when someone mentions the renderer. To render a ModsBot problem, reply to that ModsBot message and mention the renderer in your reply; the renderer posts the image as a normal channel message. You can also mention the renderer and include text to render. Keep the Codespace running while testing; it may stop when idle.
 
 ## Troubleshooting
 
 - `TeXit-style rendering needs the system programs`: run the system-package installation commands in section 3.
 - `LaTeX compilation failed`: check the terminal log. A custom command or package not included in the standard preamble may need to be added.
-- Bot sees no messages: enable Message Content Intent in the Discord Developer Portal and confirm the configured ModsBot ID and channel permissions.
+- Bot does not respond to a mention: enable Message Content Intent in the Discord Developer Portal and confirm the renderer has View Channel, Read Message History, Send Messages, and Attach Files permissions. The mention must be directed at the renderer bot.
 - `Missing Access` or `Forbidden`: grant View Channel, Read Message History, Send Messages, and Attach Files.
